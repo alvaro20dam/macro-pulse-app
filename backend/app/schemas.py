@@ -1,7 +1,9 @@
+from datetime import datetime
+from typing import List, Optional
 from pydantic import BaseModel, ConfigDict, Field
 
 
-# Esquema base con los atributos comunes
+# Esquema base con los atributos comunes compartidos
 class IndicatorBase(BaseModel):
     indicator_code: str = Field(
         ...,
@@ -19,9 +21,18 @@ class IndicatorCreate(IndicatorBase):
     pass
 
 
-# Esquema utilizado para estructurar las respuestas JSON de la API
+# Esquema utilizado para estructurar las respuestas JSON de la API (Incluye auditoría)
 class IndicatorResponse(IndicatorBase):
     id: int
+    created_at: datetime
 
     # Configuración moderna en Pydantic v2 para permitir compatibilidad con ORMs de SQLAlchemy
     model_config = ConfigDict(from_attributes=True)
+
+
+# Esquema para paginación por cursor
+class IndicatorCursorPage(BaseModel):
+    data: List[IndicatorResponse]
+    count: int
+    next_cursor: Optional[int] = None
+

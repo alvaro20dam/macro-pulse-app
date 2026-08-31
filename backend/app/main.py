@@ -1,12 +1,12 @@
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, Depends, status
+from fastapi import FastAPI, Depends, status, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
-from typing import List
+from typing import List, Optional, Dict, Any
 
 from app.database import get_db, engine, Base
 from app.models.indicator import IndicatorModel
-from app.schemas import IndicatorResponse, IndicatorCreate
+from app.schemas import IndicatorResponse, IndicatorCreate, IndicatorCursorPage
 
 
 # Definición del gestor de ciclo de vida (Lifespan)
@@ -31,16 +31,37 @@ app = FastAPI(
 
 @app.get(
     "/api/v1/indicators",
-    response_model=List[IndicatorResponse],
+    response_model=IndicatorCursorPage,
     status_code=status.HTTP_200_OK,
+    summary="Obtener indicadores con paginación por cursor",
 )
-async def get_indicators(db: AsyncSession = Depends(get_db)):
+async def get_indicators(
+    cursor: int = Query(
+        0, description="ID del último registro obtenido para paginación por cursor"
+    ),
+    limit: int = Query(
+        50, le=100, description="Número máximo de registros a retornar por lote"
+    ),
+    db: AsyncSession = Depends(get_db),
+):
     """
-    Obtiene la lista completa de indicadores macroeconómicos de forma asíncrona.
+    Obtiene indicadores macroeconómicos de forma asíncrona utilizando paginación por cursor
+    para garantizar alto rendimiento en series temporales extensas.
     """
-    result = await db.execute(select(IndicatorModel))
+    # Consulta optimizada mediante índice compuesto y cursor por ID
+    stmt = (
+        select(IndicatorModel)
+        .where(IndicatorModel.id > cursor)
+        .order_by(IndicatorModel.id.asc())
+        .limit(limit)
+    )
+    result = await db.execute(stmt)
     indicators = result.scalars().all()
-    return indicators
+
+    # Determinamos el siguiente cursor si existen elementos
+    next_cursor = indicators[-1].id if indicators else None
+
+    return {"data": indicators, "count": len(indicators), "next_cursor": next_cursor}
 
 
 @app.post(

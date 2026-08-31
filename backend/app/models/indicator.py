@@ -1,5 +1,5 @@
 from datetime import datetime
-from sqlalchemy import Integer, String, Float, DateTime
+from sqlalchemy import Integer, String, Float, DateTime, UniqueConstraint, Index
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.sql import func
 from app.database import Base
@@ -18,6 +18,13 @@ class IndicatorModel(Base):
     # Atributo de auditoría temporal profesional
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+    # BLOQUE DE OPTIMIZACIÓN AÑADIDO:
+    # Restricción de unicidad y índice compuesto para cronología eficiente
+    __table_args__ = (
+        UniqueConstraint("indicator_code", "period", name="uq_indicator_period"),
+        Index("idx_indicator_code_period", "indicator_code", "period"),
     )
 
     def __repr__(self) -> str:
